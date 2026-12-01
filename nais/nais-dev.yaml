@@ -98,7 +98,6 @@ spec:
           cluster: dev-fss
         - application: veilarbvedtaksstotte
           namespace: obo
-          cluster: dev-gcp
     outbound:
       rules:
         - application: norg2
