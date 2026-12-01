@@ -96,6 +96,8 @@ spec:
         - application: tiltaksgjennomforing-api
           namespace: arbeidsgiver
           cluster: dev-fss
+        - application: veilarbvedtaksstotte
+          namespace: obo
     outbound:
       rules:
         - application: norg2
