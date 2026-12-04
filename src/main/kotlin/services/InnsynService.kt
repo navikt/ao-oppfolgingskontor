@@ -8,6 +8,7 @@ import kotlinx.serialization.json.contentOrNull
 import no.nav.db.Ident
 import org.intellij.lang.annotations.Language
 import java.sql.Connection
+import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -27,29 +28,29 @@ data class BrukerdataUttrekk(
     val tabeller: List<TabellUttrekk>,
 )
 
-private data class TabellKilde(val tabell: String, val identKolonne: String)
+private enum class InnsynTabell(
+    val tabellnavn: String,
+    @Language("PostgreSQL") val sql: String,
+) {
+    IDENT_MAPPING("ident_mapping", "select * from ident_mapping where intern_ident = ?"),
+    ARBEIDSOPPFOLGINGSKONTOR("arbeidsoppfolgingskontor", "select * from arbeidsoppfolgingskontor where fnr = any(?)"),
+    ARENAKONTOR("arenakontor", "select * from arenakontor where fnr = any(?)"),
+    GEOGRAFISKTILKNYTNINGKONTOR("geografisktilknytningkontor", "select * from geografisktilknytningkontor where fnr = any(?)"),
+    KONTORHISTORIKK("kontorhistorikk", "select * from kontorhistorikk where ident = any(?)"),
+}
 
 class InnsynService(
     private val datasource: DataSource,
 ) {
-    private val tabellerMedIdent = listOf(
-        TabellKilde("oppfolgingsperiode", "fnr"),
-        TabellKilde("arbeidsoppfolgingskontor", "fnr"),
-        TabellKilde("arenakontor", "fnr"),
-        TabellKilde("geografisktilknytningkontor", "fnr"),
-        TabellKilde("kontorhistorikk", "ident"),
-    )
-
     fun hentBrukerdata(ident: Ident, internIdent: Long): BrukerdataUttrekk {
         return datasource.connection.use { connection ->
             connection.isReadOnly = true
-            val identMapping = connection.hentTabell("ident_mapping", "intern_ident = ?") { setLong(1, internIdent) }
+            val identMapping = connection.hentTabell(InnsynTabell.IDENT_MAPPING) { setLong(1, internIdent) }
             val identer = identMapping.verdierIKolonne("ident")
+            val identArray = connection.createArrayOf("text", identer.toTypedArray())
 
-            val tabeller = tabellerMedIdent.map { kilde ->
-                connection.hentTabell(kilde.tabell, "${kilde.identKolonne} = any(?)") {
-                    setArray(1, connection.createArrayOf("text", identer.toTypedArray()))
-                }
+            val tabeller = (InnsynTabell.entries - InnsynTabell.IDENT_MAPPING).map { tabell ->
+                connection.hentTabell(tabell) { setArray(1, identArray) }
             }
 
             BrukerdataUttrekk(
@@ -60,15 +61,12 @@ class InnsynService(
     }
 
     private fun Connection.hentTabell(
-        tabell: String,
-        where: String,
-        settParametre: java.sql.PreparedStatement.() -> Unit,
+        tabell: InnsynTabell,
+        settParametre: PreparedStatement.() -> Unit,
     ): TabellUttrekk {
-        @Language("PostgreSQL")
-        val query = "select * from $tabell where $where"
-        return prepareStatement(query).use { statement ->
+        return prepareStatement(tabell.sql).use { statement ->
             statement.settParametre()
-            statement.executeQuery().use { rs -> rs.tilTabellUttrekk(tabell) }
+            statement.executeQuery().use { rs -> rs.tilTabellUttrekk(tabell.tabellnavn) }
         }
     }
 }

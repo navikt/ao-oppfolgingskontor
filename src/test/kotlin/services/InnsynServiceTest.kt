@@ -47,7 +47,6 @@ class InnsynServiceTest {
         }
         identerIMapping shouldContainExactlyInAnyOrder listOf(fnr.value, historiskFnr.value, aktorId.value)
         uttrekk.tabeller.map { it.navn } shouldBe listOf(
-            "oppfolgingsperiode",
             "arbeidsoppfolgingskontor",
             "arenakontor",
             "geografisktilknytningkontor",
@@ -57,7 +56,6 @@ class InnsynServiceTest {
 
         val tabeller = uttrekk.tabeller.associateBy { it.navn }
         tabeller.getValue("ident_mapping").rader shouldHaveSize 3
-        tabeller.getValue("oppfolgingsperiode").rader shouldHaveSize 1
         tabeller.getValue("arbeidsoppfolgingskontor").rader shouldHaveSize 1
         tabeller.getValue("kontorhistorikk").rader shouldHaveSize 1
         tabeller.getValue("arenakontor").rader shouldHaveSize 0
