@@ -73,7 +73,7 @@ object AuditLogger {
     private fun logAdmin(
         traceId: String,
         principal: NavAnsatt,
-        duid: IdentSomKanLagres,
+        duid: Ident,
         decision: Decision,
         description: String,
         oppfolgingsperiodeId: OppfolgingsperiodeId? = null
@@ -182,6 +182,25 @@ object AuditLogger {
             duid = ident,
             decision = decision,
             description = "finn kontor",
+        )
+    }
+
+    /**
+     * Log admin operation: extract all stored data for a citizen
+     * EventClassId: audit:admin
+     */
+    fun logAdminHentDataForInnsyn(
+        traceId: String,
+        principal: NavAnsatt,
+        ident: Ident,
+        decision: Decision
+    ) {
+        logAdmin(
+            traceId = traceId,
+            principal = principal,
+            duid = ident,
+            decision = decision,
+            description = "hent alle data ifm innsynsforespørsel",
         )
     }
 }

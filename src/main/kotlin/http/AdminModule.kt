@@ -25,6 +25,8 @@ import no.nav.audit.traceId
 import no.nav.authenticateCall
 import no.nav.db.Ident
 import no.nav.db.IdentSomKanLagres
+import no.nav.db.InvalidIdent
+import no.nav.db.ValidIdent
 import no.nav.db.table.FailedMessagesTable
 import db.table.IdentMappingTable
 import no.nav.domain.KontorId
@@ -45,6 +47,7 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.slf4j.LoggerFactory
+import services.InnsynService
 import services.KontorRepubliseringService
 import services.KontorSammenSlåing
 import services.KontorSammenslåingService
@@ -72,7 +75,8 @@ fun navAnsattOrUnauthorized(authResult: AuthResult): Either<HttpReject, NavAnsat
 fun Application.configureAdminModule(
     simulerKontorTilordning: suspend (ident: IdentSomKanLagres, erArbeidssøker: Boolean) -> TilordningResultat,
     kontorRepubliseringService: KontorRepubliseringService,
-    kontorSammenslåingService: `KontorSammenslåingService`
+    kontorSammenslåingService: `KontorSammenslåingService`,
+    innsynService: InnsynService,
 ) {
     routing {
         val config = environment.config
@@ -322,6 +326,52 @@ fun Application.configureAdminModule(
                     log.error("Feil ved oppslag av identer for intern ident", e)
                     call.respond(HttpStatusCode.InternalServerError, "Klarte ikke slå opp identer: ${e.message}")
                 }
+            }
+
+            post("/admin/innsyn") {
+                val principal = when (val authResult = call.authenticateCall(environment.getIssuer())) {
+                    is Authenticated -> authResult.principal as? NavAnsatt
+                    is NotAuthenticated -> {
+                        log.warn("Not authorized ${authResult.reason}")
+                        call.respond(HttpStatusCode.Unauthorized)
+                        return@post
+                    }
+                } ?: throw IllegalStateException("Må være navansatt")
+
+                val input = call.receive<IdentInputBody>()
+                val ident = when (val validering = Ident.validate(input.ident, Ident.HistoriskStatus.UKJENT)) {
+                    is InvalidIdent -> {
+                        call.respond(HttpStatusCode.BadRequest, "Ugyldig ident: ${validering.message}")
+                        return@post
+                    }
+                    is ValidIdent -> validering.ident
+                }
+                val internIdent = transaction {
+                    IdentMappingTable
+                        .select(IdentMappingTable.internIdent)
+                        .where { IdentMappingTable.id eq input.ident }
+                        .map { it[IdentMappingTable.internIdent] }
+                        .firstOrNull()
+                }
+                if (internIdent == null) {
+                    call.respond(HttpStatusCode.NotFound, "Fant ingen intern ident for '${input.ident}'")
+                    return@post
+                }
+
+                runCatching {
+                    AuditLogger.logAdminHentDataForInnsyn(
+                        traceId = call.traceId(),
+                        principal = principal,
+                        ident = ident,
+                        decision = Decision.Permit,
+                    )
+                    innsynService.hentBrukerdata(ident, internIdent)
+                }
+                    .onSuccess { call.respond(HttpStatusCode.OK, it) }
+                    .onFailure { e ->
+                        log.error("Feil ved uttrekk av data for innsyn", e)
+                        call.respond(HttpStatusCode.InternalServerError, "Klarte ikke hente data for innsyn: ${e.message}")
+                    }
             }
         }
     }
