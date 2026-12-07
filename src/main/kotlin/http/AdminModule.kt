@@ -29,9 +29,13 @@ import no.nav.db.InvalidIdent
 import no.nav.db.ValidIdent
 import no.nav.db.table.FailedMessagesTable
 import db.table.IdentMappingTable
+import no.nav.AOPrincipal
 import no.nav.domain.KontorId
 import no.nav.domain.OppfolgingsperiodeId
 import no.nav.getIssuer
+import no.nav.http.client.poaoTilgang.HarIkkeTilgangTilBruker
+import no.nav.http.client.poaoTilgang.TilgangTilBrukerOppslagFeil
+import no.nav.http.client.poaoTilgang.TilgangTilBrukerResult
 import no.nav.security.token.support.v3.RequiredClaims
 import no.nav.security.token.support.v3.tokenValidationSupport
 import no.nav.services.TilordningFeil
@@ -77,6 +81,7 @@ fun Application.configureAdminModule(
     kontorRepubliseringService: KontorRepubliseringService,
     kontorSammenslåingService: `KontorSammenslåingService`,
     innsynService: InnsynService,
+    harLeseTilgang: suspend (AOPrincipal, Ident, traceId: String) -> TilgangTilBrukerResult,
 ) {
     routing {
         val config = environment.config
@@ -346,6 +351,18 @@ fun Application.configureAdminModule(
                     }
                     is ValidIdent -> validering.ident
                 }
+                val result = harLeseTilgang(principal, ident, UUID.randomUUID().toString())
+                if (result is HarIkkeTilgangTilBruker) {
+                    AuditLogger.logAdminHentDataForInnsyn(
+                        traceId = call.traceId(),
+                        principal = principal,
+                        ident = ident,
+                        decision = Decision.Deny,
+                    )
+                    throw Exception("Nav-ansatt har ikke lov å se informasjon for denne brukeren")
+                }
+                if (result is TilgangTilBrukerOppslagFeil) throw Exception("Klarte ikke sjekke om nav-ansatt har tilgang til å hente data for bruker: ${result.message}")
+
                 val internIdent = transaction {
                     IdentMappingTable
                         .select(IdentMappingTable.internIdent)

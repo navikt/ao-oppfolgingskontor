@@ -184,7 +184,7 @@ fun Application.module() {
         hentEnheterForEgneAnsatte = { norg2Client.hentEnheterForEgneAnsatte() },
     )
     configureFinnKontorModule(simulerKontorTilordning, kontorNavnService::getKontorNavn, { call -> call.authenticateCall(issuer) })
-    configureAdminModule(simulerKontorTilordning, republiseringService, kontorSammenslåingService, InnsynService(datasource))
+    configureAdminModule(simulerKontorTilordning, republiseringService, kontorSammenslåingService, InnsynService(datasource), poaoTilgangHttpClient::harLeseTilgangKjerneregler)
     configureHentArbeidsoppfolgingskontorBulkModule(KontorTilhorighetBulkService)
 }
 
