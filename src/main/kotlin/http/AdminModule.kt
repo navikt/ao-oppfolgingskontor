@@ -359,7 +359,9 @@ fun Application.configureAdminModule(
                         ident = ident,
                         decision = Decision.Deny,
                     )
-                    throw Exception("Nav-ansatt har ikke lov å se informasjon for denne brukeren")
+                    log.warn("Nav-ansatt har ikke lov å se informasjon om bruker")
+                    call.respond(HttpStatusCode.Forbidden, "Nav-ansatt har ikke lov å se informasjon om denne brukeren")
+                    return@post
                 }
                 if (result is TilgangTilBrukerOppslagFeil) throw Exception("Klarte ikke sjekke om nav-ansatt har tilgang til å hente data for bruker: ${result.message}")
 
@@ -371,7 +373,7 @@ fun Application.configureAdminModule(
                         .firstOrNull()
                 }
                 if (internIdent == null) {
-                    call.respond(HttpStatusCode.NotFound, "Fant ingen intern ident for '${input.ident}'")
+                    call.respond(HttpStatusCode.NotFound, "Fant ingen intern ident")
                     return@post
                 }
 
