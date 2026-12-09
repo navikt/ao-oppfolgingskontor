@@ -91,6 +91,8 @@ spec:
           cluster: prod-fss
         - application: veilarbvedtaksstotte
           namespace: obo
+        - application: tilleggsstonader-sak
+          namespace: tilleggsstonader
     outbound:
       rules:
         - application: norg2
