@@ -40,8 +40,8 @@ class AppContextFactory(val authenticateRequest: AuthenticateRequest) : KtorGrap
             is Authenticated -> authResult.principal
             is NotAuthenticated -> {
                 log.warn("Not authenticated: ${authResult.reason}")
-                request.headers.get("Authorization")?.let { authHeader ->
-                    log.warn("Request with Authorization header: $authHeader")
+                request.headers["Authorization"]?.let {
+                    log.warn("Invalid Authorization header")
                 }
                 throw IllegalStateException("Failed to authenticate graphql request: ${authResult.reason}")
             }
