@@ -31,7 +31,7 @@ class AlleKontorQuery(
 ): Query {
     val logger = LoggerFactory.getLogger(AlleKontorQuery::class.java)
 
-    suspend fun alleKontor(ident: String?, kunEnheterForEgneAnsatte: Boolean? = null): List<AlleKontorQueryDto> {
+    suspend fun alleKontor(ident: String? = null, kunEnheterForEgneAnsatte: Boolean? = null): List<AlleKontorQueryDto> {
         return runCatching {
             if (kunEnheterForEgneAnsatte == true) {
                 return@runCatching norg2Client.hentEnheterForEgneAnsatte()

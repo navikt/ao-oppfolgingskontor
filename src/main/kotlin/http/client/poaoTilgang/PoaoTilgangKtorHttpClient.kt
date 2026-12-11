@@ -106,9 +106,26 @@ class PoaoTilgangKtorHttpClient(
         return evaluateNavAnsattHarTilgangTilBrukerPolicy(evaluatePoliciesUrl, fnr, navAnsatt, traceId)
     }
 
+    private suspend fun harLeseTilgangTilBrukerMedKjerneregler(navAnsatt: NavAnsatt, fnr: Ident, traceId: String): TilgangTilBrukerResult {
+        return evaluateNavAnsattHarTilgangTilBrukerPolicy(
+            fullUrl = evaluatePoliciesUrl,
+            fnr = fnr,
+            navAnsatt = navAnsatt,
+            traceId = traceId,
+            policyPayload = navAnsatt.tilgangTilBrukerKjernereglerPayload(fnr),
+        )
+    }
+
     suspend fun harLeseTilgang(principal: AOPrincipal, fnr: Ident, traceId: String): TilgangTilBrukerResult {
         return when (principal) {
             is NavAnsatt ->  harLeseTilgangTilBruker(principal, fnr, traceId)
+            is SystemPrincipal -> SystemHarTilgangTilBruker
+        }
+    }
+
+    suspend fun harLeseTilgangKjerneregler(principal: AOPrincipal, fnr: Ident, traceId: String): TilgangTilBrukerResult {
+        return when (principal) {
+            is NavAnsatt ->  harLeseTilgangTilBrukerMedKjerneregler(principal, fnr, traceId)
             is SystemPrincipal -> SystemHarTilgangTilBruker
         }
     }
@@ -121,6 +138,15 @@ class PoaoTilgangKtorHttpClient(
             tilgangType = TilgangType.LESE
         ),
         policyId = PolicyId.NAV_ANSATT_TILGANG_TIL_EKSTERN_BRUKER_V2
+    )
+    private fun NavAnsatt.tilgangTilBrukerKjernereglerPayload(ident: Ident) = NavAnsattTilgangPolicyRequestDto(
+        requestId = UUID.randomUUID().toString(),
+        policyInput = NavAnsattTilgangTilBrukerPolicyInput(
+            navAnsattAzureId = this.navAnsattAzureId.toString(),
+            norskIdent = ident.value,
+            tilgangType = TilgangType.LESE
+        ),
+        policyId = PolicyId.NAV_ANSATT_TILGANG_TIL_EKSTERN_BRUKER_KJERNEREGLER_V1
     )
     private fun NavAnsatt.tilgangTilKontorPayload(kontorId: KontorId) = NavAnsattTilgangPolicyRequestDto(
         requestId = UUID.randomUUID().toString(),
@@ -158,9 +184,9 @@ class PoaoTilgangKtorHttpClient(
         fullUrl: String,
         fnr: Ident,
         navAnsatt: NavAnsatt,
-        traceId: String
+        traceId: String,
+        policyPayload: NavAnsattTilgangPolicyRequestDto = navAnsatt.tilgangTilBrukerPayload(fnr)
     ): TilgangTilBrukerResult {
-        val policyPayload = navAnsatt.tilgangTilBrukerPayload(fnr)
         return evaluatePolicyOverHttp(fullUrl, policyPayload)
             .map { result ->
                 if (result.decision.type == DecisionType.PERMIT) PersonHarTilgangTilBruker(
