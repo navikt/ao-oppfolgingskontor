@@ -84,15 +84,17 @@ class `KontorSammenslåingServiceTest` {
         flywayMigrationInTest()
         val loggSattKontorEvent: LoggSattKontorEvent = { _, _, _, _ -> }
         val kontorTilordningService = KontorTilordningService(loggSattKontorEvent)
-        val kontor = KontorId("8361")
+        val gammeltKontor = KontorId("8361")
+        val nyttKontor = KontorId("2121")
 
         val fnr = randomFnr()
         val aktorId = randomAktorId()
         val periodeId = OppfolgingsperiodeId(UUID.randomUUID())
         gittBrukerUnderOppfolging(fnr, periodeId)
-        gittIdentMedKontor(fnr, kontor, periodeId)
+        gittIdentMedKontor(fnr, gammeltKontor, periodeId)
         gittIdentIMapping(listOf(fnr, aktorId), null, randomInternIdent())
-        gittKontorNavn(KontorNavn("Testkontoret"), kontor)
+        gittKontorNavn(KontorNavn("Gammelt kontor"), gammeltKontor)
+        gittKontorNavn(KontorNavn("Nytt kontor"), nyttKontor)
 
         val publiserteKontorer = mutableListOf<KontortilordningSomSkalRepubliseres>()
         val republiseringService = KontorRepubliseringService(
@@ -110,11 +112,11 @@ class `KontorSammenslåingServiceTest` {
         val ident = randomFnr()
 
         val oppfolgingsperiode = gittBrukerUnderOppfolging(ident)
-        gittIdentMedKontor(ident, kontor, oppfolgingsperiode)
+        gittIdentMedKontor(ident, gammeltKontor, oppfolgingsperiode)
 
         service.slåSammenKontorer(
             NavAnsatt(NavIdent("G112211"), UUID.randomUUID()),
-            KontorSammenSlåing(listOf(kontor), KontorId("2121"))
+            KontorSammenSlåing(listOf(gammeltKontor), nyttKontor)
         )
         publiserteKontorer shouldHaveSize 1
     }

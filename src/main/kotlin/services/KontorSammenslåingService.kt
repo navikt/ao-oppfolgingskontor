@@ -22,24 +22,26 @@ class `KontorSammenslåingService`(
 ) {
 
     suspend fun slåSammenKontorer(navAnsatt: NavAnsatt, kontorer: KontorSammenSlåing) {
-        // Sikre at alle endringer skjer samtidig
-        suspendTransaction {
-            prosesserAlleBrukereIBatch(navAnsatt, kontorer)
-        }
+        prosesserAlleBrukereIBatch(navAnsatt, kontorer)
     }
 
     private tailrec suspend fun prosesserAlleBrukereIBatch(navAnsatt: NavAnsatt, kontorSammenSlåing: KontorSammenSlåing) {
-        val batchMedBrukereSomHvorKontorSkalMigreres = hentKontorBatch(kontorSammenSlåing.fraKontorer, 2000)
-        if (batchMedBrukereSomHvorKontorSkalMigreres.isEmpty()) return
-        // For hver entry, sett kontoret
-        // Alle kontor-endringer må ha en tilsvarende kontor-historikk entry i samme transaksjon som selve endringen i kontoret
-        val perioderSomSkalRepubliseres = batchMedBrukereSomHvorKontorSkalMigreres
-            .map {
-                tilordneKontorForBruker(Veileder(navAnsatt.navIdent), it, kontorSammenSlåing.tilKontor)
-                it.second
-            }
-        kontorRepubliseringService.republiserKontorer(perioderSomSkalRepubliseres)
+        // Sikre at alle endringer skjer samtidig
+        val perioderSomSkalRepubliseres = suspendTransaction {
+            val batchMedBrukereSomHvorKontorSkalMigreres = hentKontorBatch(kontorSammenSlåing.fraKontorer, 2000)
+            if (batchMedBrukereSomHvorKontorSkalMigreres.isEmpty()) return@suspendTransaction null
+            // For hver entry, sett kontoret
+            // Alle kontor-endringer må ha en tilsvarende kontor-historikk entry i samme transaksjon som selve endringen i kontoret
+            batchMedBrukereSomHvorKontorSkalMigreres
+                .map {
+                    tilordneKontorForBruker(Veileder(navAnsatt.navIdent), it, kontorSammenSlåing.tilKontor)
+                    it.second
+                }
+        }
 
+        if (perioderSomSkalRepubliseres == null) return
+
+        kontorRepubliseringService.republiserKontorer(perioderSomSkalRepubliseres)
         prosesserAlleBrukereIBatch(navAnsatt, kontorSammenSlåing)
     }
 
